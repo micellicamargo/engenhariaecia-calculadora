@@ -1,0 +1,87 @@
+--------- beginning of kernel
+01-25 19:32:02.172 I/logd    (    0): logdr: UID=2000 GID=2000 PID=11857 b tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+--------- beginning of main
+01-25 19:32:02.661 D/EGL_emulation(11695): app_time_stats: avg=11.10ms min=1.26ms max=41.80ms count=51
+01-25 19:32:03.688 D/EGL_emulation(11695): app_time_stats: avg=21.04ms min=2.23ms max=35.25ms count=39
+01-25 19:32:04.707 D/EGL_emulation(11695): app_time_stats: avg=12.83ms min=1.94ms max=31.09ms count=51
+01-25 19:32:05.719 D/EGL_emulation(11695): app_time_stats: avg=16.70ms min=1.30ms max=48.37ms count=47
+--------- beginning of system
+01-25 19:32:05.906 W/CpuMonitorService(  579): Current CPU frequency (4145374) is greater than maximum CPU frequency (2) for policy ID (0). Skipping CPU frequency policy
+01-25 19:32:05.906 W/CpuMonitorService(  579): Current CPU frequency (4844633) is greater than maximum CPU frequency (2) for policy ID (1). Skipping CPU frequency policy
+01-25 19:32:06.720 D/EGL_emulation(11695): app_time_stats: avg=13.08ms min=1.43ms max=39.89ms count=47
+01-25 19:32:07.731 D/EGL_emulation(11695): app_time_stats: avg=20.33ms min=2.36ms max=45.90ms count=43
+01-25 19:32:08.746 D/EGL_emulation(11695): app_time_stats: avg=16.93ms min=2.58ms max=47.76ms count=50
+01-25 19:32:09.746 D/EGL_emulation(11695): app_time_stats: avg=17.71ms min=1.89ms max=39.55ms count=50
+01-25 19:32:10.748 D/EGL_emulation(11695): app_time_stats: avg=15.41ms min=1.39ms max=37.96ms count=49
+01-25 19:32:11.680 D/StatusBarIconController( 1010): ignoring old pipeline callbacks, because the new mobile icons are enabled
+01-25 19:32:11.761 D/EGL_emulation(11695): app_time_stats: avg=18.64ms min=2.06ms max=43.20ms count=48
+01-25 19:32:12.774 D/EGL_emulation(11695): app_time_stats: avg=20.41ms min=4.24ms max=47.60ms count=47
+01-25 19:32:13.794 D/EGL_emulation(11695): app_time_stats: avg=14.30ms min=1.35ms max=45.75ms count=52
+01-25 19:32:14.810 D/EGL_emulation(11695): app_time_stats: avg=15.03ms min=1.14ms max=33.75ms count=54
+01-25 19:32:15.814 D/EGL_emulation(11695): app_time_stats: avg=12.32ms min=1.16ms max=42.69ms count=52
+01-25 19:32:16.838 D/EGL_emulation(11695): app_time_stats: avg=14.12ms min=1.55ms max=33.62ms count=48
+01-25 19:32:17.878 D/EGL_emulation(11695): app_time_stats: avg=15.00ms min=1.42ms max=44.03ms count=50
+01-25 19:32:18.773 W/healthd (    0): battery l=100 v=5000 t=25.0 h=2 st=4 c=900000 fc=3000000 cc=10 chg=
+01-25 19:32:18.888 D/EGL_emulation(11695): app_time_stats: avg=13.22ms min=1.17ms max=37.83ms count=50
+01-25 19:32:19.904 D/EGL_emulation(11695): app_time_stats: avg=11.13ms min=1.30ms max=51.65ms count=54
+01-25 19:32:20.908 D/EGL_emulation(11695): app_time_stats: avg=17.93ms min=1.49ms max=44.21ms count=48
+01-25 19:32:21.693 D/StatusBarIconController( 1010): ignoring old pipeline callbacks, because the new mobile icons are enabled
+01-25 19:32:21.912 D/EGL_emulation(11695): app_time_stats: avg=20.74ms min=1.67ms max=42.59ms count=41
+01-25 19:32:22.915 D/EGL_emulation(11695): app_time_stats: avg=14.86ms min=1.69ms max=57.15ms count=48
+01-25 19:32:23.925 D/EGL_emulation(11695): app_time_stats: avg=20.26ms min=6.01ms max=39.23ms count=46
+01-25 19:32:24.941 D/EGL_emulation(11695): app_time_stats: avg=19.03ms min=2.73ms max=43.33ms count=48
+01-25 19:32:25.942 D/EGL_emulation(11695): app_time_stats: avg=14.61ms min=1.51ms max=37.18ms count=46
+01-25 19:32:26.943 D/EGL_emulation(11695): app_time_stats: avg=19.80ms min=3.08ms max=39.16ms count=48
+01-25 19:32:27.971 D/EGL_emulation(11695): app_time_stats: avg=17.71ms min=1.28ms max=44.23ms count=46
+01-25 19:32:28.997 D/EGL_emulation(11695): app_time_stats: avg=26.17ms min=2.47ms max=44.66ms count=37
+01-25 19:32:30.025 D/EGL_emulation(11695): app_time_stats: avg=7.79ms min=1.25ms max=55.49ms count=53
+01-25 19:32:31.031 D/EGL_emulation(11695): app_time_stats: avg=15.21ms min=1.38ms max=35.87ms count=48
+01-25 19:32:31.592 I/UsageStatsService(  579): User[0] Flushing usage stats to disk
+01-25 19:32:31.704 D/StatusBarIconController( 1010): ignoring old pipeline callbacks, because the new mobile icons are enabled
+01-25 19:32:32.044 D/EGL_emulation(11695): app_time_stats: avg=17.64ms min=1.38ms max=45.42ms count=47
+01-25 19:32:33.050 D/EGL_emulation(11695): app_time_stats: avg=19.45ms min=2.46ms max=42.54ms count=43
+01-25 19:32:34.053 D/EGL_emulation(11695): app_time_stats: avg=16.45ms min=1.39ms max=38.64ms count=47
+01-25 19:32:35.063 D/EGL_emulation(11695): app_time_stats: avg=13.86ms min=1.19ms max=43.05ms count=49
+01-25 19:32:36.063 D/EGL_emulation(11695): app_time_stats: avg=19.65ms min=2.61ms max=40.05ms count=45
+01-25 19:32:37.077 D/EGL_emulation(11695): app_time_stats: avg=19.52ms min=1.41ms max=48.28ms count=49
+01-25 19:32:38.103 D/EGL_emulation(11695): app_time_stats: avg=17.70ms min=2.24ms max=47.82ms count=45
+01-25 19:32:39.107 D/EGL_emulation(11695): app_time_stats: avg=12.94ms min=1.31ms max=42.95ms count=50
+01-25 19:32:40.141 D/EGL_emulation(11695): app_time_stats: avg=22.32ms min=1.70ms max=47.75ms count=41
+01-25 19:32:41.154 D/EGL_emulation(11695): app_time_stats: avg=20.10ms min=1.37ms max=39.34ms count=46
+01-25 19:32:41.709 D/StatusBarIconController( 1010): ignoring old pipeline callbacks, because the new mobile icons are enabled
+01-25 19:32:42.156 D/EGL_emulation(11695): app_time_stats: avg=10.75ms min=1.18ms max=36.52ms count=52
+01-25 19:32:43.172 D/EGL_emulation(11695): app_time_stats: avg=14.94ms min=1.43ms max=37.97ms count=48
+01-25 19:32:44.177 D/EGL_emulation(11695): app_time_stats: avg=18.03ms min=1.68ms max=47.35ms count=48
+01-25 19:32:45.180 D/EGL_emulation(11695): app_time_stats: avg=15.71ms min=1.47ms max=55.28ms count=41
+01-25 19:32:46.207 D/EGL_emulation(11695): app_time_stats: avg=19.08ms min=2.22ms max=58.59ms count=47
+01-25 19:32:47.212 D/EGL_emulation(11695): app_time_stats: avg=20.07ms min=2.37ms max=64.10ms count=42
+01-25 19:32:48.225 D/EGL_emulation(11695): app_time_stats: avg=16.68ms min=1.18ms max=78.61ms count=48
+01-25 19:32:48.818 D/ControlsListingControllerImpl( 1010): Subscribing callback, service count: 0
+01-25 19:32:48.844 D/ControlsListingControllerImpl( 1010): Unsubscribing callback
+01-25 19:32:49.240 D/EGL_emulation(11695): app_time_stats: avg=17.70ms min=1.86ms max=39.89ms count=40
+01-25 19:32:50.262 D/EGL_emulation(11695): app_time_stats: avg=21.80ms min=3.40ms max=43.17ms count=40
+01-25 19:32:50.605 I/PhenotypeProcessReaper( 1735): Memory state is: 200
+01-25 19:32:51.267 D/EGL_emulation(11695): app_time_stats: avg=23.52ms min=4.56ms max=50.41ms count=37
+01-25 19:32:51.721 D/StatusBarIconController( 1010): ignoring old pipeline callbacks, because the new mobile icons are enabled
+01-25 19:32:52.272 D/EGL_emulation(11695): app_time_stats: avg=13.50ms min=1.37ms max=47.15ms count=46
+01-25 19:32:52.301 E/ClipboardService(  579): Denying clipboard access to com.google.android.as, application is not in focus nor is it a system service for user 0
+01-25 19:32:52.306 I/ClipboardListener( 1010): Clipboard overlay suppressed.
+01-25 19:32:53.292 D/EGL_emulation(11695): app_time_stats: avg=24.10ms min=3.34ms max=45.49ms count=40
+01-25 19:32:54.301 D/EGL_emulation(11695): app_time_stats: avg=17.87ms min=1.26ms max=39.14ms count=43
+01-25 19:32:55.305 D/EGL_emulation(11695): app_time_stats: avg=17.98ms min=1.69ms max=55.28ms count=41
+01-25 19:32:56.309 D/EGL_emulation(11695): app_time_stats: avg=18.45ms min=2.71ms max=34.21ms count=43
+01-25 19:32:57.335 D/EGL_emulation(11695): app_time_stats: avg=16.24ms min=1.27ms max=39.07ms count=49
+01-25 19:32:58.380 D/EGL_emulation(11695): app_time_stats: avg=14.79ms min=1.70ms max=48.37ms count=47
+01-25 19:32:59.423 D/EGL_emulation(11695): app_time_stats: avg=16.61ms min=1.99ms max=45.50ms count=47
+01-25 19:33:00.097 D/EGL_emulation( 1231): app_time_stats: avg=60078.18ms min=60078.18ms max=60078.18ms count=1
+01-25 19:33:00.431 D/EGL_emulation(11695): app_time_stats: avg=22.90ms min=2.60ms max=45.92ms count=36
+01-25 19:33:01.445 D/EGL_emulation(11695): app_time_stats: avg=18.95ms min=3.22ms max=34.39ms count=45
+01-25 19:33:01.713 D/StatusBarIconController( 1010): ignoring old pipeline callbacks, because the new mobile icons are enabled
+01-25 19:33:02.454 D/EGL_emulation(11695): app_time_stats: avg=15.24ms min=1.96ms max=41.82ms count=45
+01-25 19:33:03.467 D/EGL_emulation(11695): app_time_stats: avg=17.95ms min=1.06ms max=42.36ms count=44
+01-25 19:33:04.486 D/EGL_emulation(11695): app_time_stats: avg=19.96ms min=6.62ms max=55.40ms count=45
+01-25 19:33:05.504 D/EGL_emulation(11695): app_time_stats: avg=22.19ms min=1.47ms max=44.75ms count=43
+01-25 19:33:05.927 W/CpuMonitorService(  579): Current CPU frequency (1895883) is greater than maximum CPU frequency (2) for policy ID (0). Skipping CPU frequency policy
+01-25 19:33:05.927 W/CpuMonitorService(  579): Current CPU frequency (3755589) is greater than maximum CPU frequency (2) for policy ID (1). Skipping CPU frequency policy
+01-25 19:33:05.927 W/CpuMonitorService(  579): Current CPU frequency (3637170) is greater than maximum CPU frequency (2) for policy ID (2). Skipping CPU frequency policy
+01-25 19:33:06.507 D/EGL_emulation(11695): app_time_stats: avg=14.26ms min=1.58ms max=46.81ms count=50

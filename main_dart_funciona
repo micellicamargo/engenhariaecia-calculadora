@@ -1,0 +1,1553 @@
+import 'dart:math';
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:intl/intl.dart';
+
+// Firebase
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'firebase_options.dart';
+
+/// Handler de mensagens em background (FCM)
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // Aqui você pode processar dados (data message), logar, etc.
+}
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Firebase init
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  // Background handler
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+
+  runApp(const App());
+}
+
+/// =====================
+/// PALETA (sua imagem)
+/// =====================
+class AppColors {
+  static const Color red = Color(0xFFF92F39);
+  static const Color blue = Color(0xFF18206F);
+  static const Color yellow = Color(0xFFD8B61C);
+  static const Color dark = Color(0xFF01161E);
+  static const Color cyan = Color(0xFF2AB7CA);
+  static const Color light = Color(0xFFDCE0D9);
+  static const Color lightYellow = Color(0xFFF3E37C);
+}
+
+/// =====================
+/// URL helper
+/// =====================
+Future<void> _openUrl(String url) async {
+  final uri = Uri.parse(url);
+  if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+    await launchUrl(uri, mode: LaunchMode.platformDefault);
+  }
+}
+
+/// =====================
+/// APP
+/// =====================
+class App extends StatelessWidget {
+  const App({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = const ColorScheme(
+      brightness: Brightness.light,
+      primary: AppColors.blue,
+      onPrimary: Colors.white,
+      secondary: AppColors.cyan,
+      onSecondary: AppColors.dark,
+      error: AppColors.red,
+      onError: Colors.white,
+      surface: AppColors.light,
+      onSurface: AppColors.dark,
+    );
+
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Calculadora Vazão e Diâmetros',
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: scheme,
+        scaffoldBackgroundColor: AppColors.light,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: AppColors.blue,
+          foregroundColor: Colors.white,
+          centerTitle: true,
+        ),
+      ),
+      home: const HomePage(),
+    );
+  }
+}
+
+/// =====================
+/// HOME
+/// =====================
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  final _formKey = GlobalKey<FormState>();
+
+  // Entradas: volume e tempo
+  final _volumeController = TextEditingController();
+  final _tempoController = TextEditingController();
+
+  String _unidadeVolume = 'm³';
+  String _unidadeTempo = 'h';
+
+  // Resultados
+  String? _erro;
+  double? _q_m3s; // vazão SI (m³/s)
+
+  void _handleNotificationClick(RemoteMessage message) async {
+    final raw = message.data['url']?.toString().trim();
+
+    if (raw == null || raw.isEmpty) return;
+
+    Uri? uri;
+    try {
+      uri = Uri.parse(raw);
+    } catch (_) {
+      return;
+    }
+
+    if (!uri.hasScheme) {
+      // se você mandar "engenhariaecia.com/pos" sem https, corrige
+      uri = Uri.parse('https://$raw');
+    }
+
+    await _openUrl(uri.toString());
+  }
+
+
+
+  @override
+  void initState() {
+    super.initState();
+    _setupPush();
+  }
+
+  Future<void> _setupPush() async {
+    // iOS + Android 13+: pedir permissão
+    await FirebaseMessaging.instance.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+
+    // iOS: define apresentação no foreground (alert/badge/sound)
+    await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+
+    // Inscreve TODOS no topic
+    await FirebaseMessaging.instance.subscribeToTopic('engenhariaecia');
+
+    // (Opcional) log do token para debug
+    final token = await FirebaseMessaging.instance.getToken();
+    debugPrint('FCM TOKEN: $token');
+
+    // Foreground: chega aqui quando app está aberto (não vira notificação no Android sem local notif)
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      debugPrint(
+        'FCM FOREGROUND: ${message.notification?.title} - ${message.notification?.body}',
+      );
+    });
+
+    // Clique na notificação (quando abre o app pela notificação)
+    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      debugPrint('FCM OPENED FROM NOTIFICATION: ${message.data}');
+      _handleNotificationClick(message);
+    });
+
+
+    // Se o app foi aberto “frio” (terminated) via notificação:
+    final initial = await FirebaseMessaging.instance.getInitialMessage();
+    if (initial != null) {
+      debugPrint('FCM INITIAL MESSAGE (terminated -> open): ${initial.data}');
+      _handleNotificationClick(initial);
+    }
+
+  }
+
+  @override
+  void dispose() {
+    _volumeController.dispose();
+    _tempoController.dispose();
+    super.dispose();
+  }
+
+  double _toDouble(String s) => double.parse(s.replaceAll(',', '.'));
+
+  double _volumeToM3(double volume, String unidade) {
+    return switch (unidade) {
+      'm³' => volume,
+      'L' => volume / 1000.0,
+      _ => volume,
+    };
+  }
+
+  double _tempoToS(double tempo, String unidade) {
+    return switch (unidade) {
+      's' => tempo,
+      'min' => tempo * 60.0,
+      'h' => tempo * 3600.0,
+      _ => tempo,
+    };
+  }
+
+  void _calcular() {
+    setState(() => _erro = null);
+
+    if (!_formKey.currentState!.validate()) return;
+
+    final volume = _toDouble(_volumeController.text.trim());
+    final tempo = _toDouble(_tempoController.text.trim());
+
+    final v_m3 = _volumeToM3(volume, _unidadeVolume);
+    final t_s = _tempoToS(tempo, _unidadeTempo);
+
+    if (t_s <= 0) {
+      setState(() => _erro = 'O tempo deve ser maior que zero.');
+      return;
+    }
+
+    final q = v_m3 / t_s; // m³/s
+
+    if (q <= 0) {
+      setState(() => _erro = 'A vazão calculada ficou inválida (<= 0).');
+      return;
+    }
+
+    setState(() => _q_m3s = q);
+  }
+
+  void _limpar() {
+    _volumeController.clear();
+    _tempoController.clear();
+    setState(() {
+      _unidadeVolume = 'm³';
+      _unidadeTempo = 'h';
+      _q_m3s = null;
+      _erro = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Calculadora Vazão e Diâmetros')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          children: [
+            _HeaderCard(theme: theme),
+            const SizedBox(height: 16),
+            _InputCard(
+              theme: theme,
+              formKey: _formKey,
+              volumeController: _volumeController,
+              tempoController: _tempoController,
+              unidadeVolume: _unidadeVolume,
+              unidadeTempo: _unidadeTempo,
+              onChangedUnidadeVolume: (v) => setState(() => _unidadeVolume = v),
+              onChangedUnidadeTempo: (v) => setState(() => _unidadeTempo = v),
+              erro: _erro,
+              onCalcular: _calcular,
+              onLimpar: _limpar,
+            ),
+            const SizedBox(height: 16),
+            _ResultsCard(theme: theme, q_m3s: _q_m3s),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// =====================
+/// LINK TEXT
+/// =====================
+class _LinkText extends StatelessWidget {
+  const _LinkText({required this.label, required this.url});
+
+  final String label;
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => _openUrl(url),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: AppColors.cyan,
+          fontWeight: FontWeight.w800,
+          decoration: TextDecoration.underline,
+        ),
+      ),
+    );
+  }
+}
+
+/// =====================
+/// HEADER
+/// =====================
+class _HeaderCard extends StatelessWidget {
+  const _HeaderCard({required this.theme});
+
+  final ThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 0,
+      color: AppColors.dark,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+        child: Column(
+          children: [
+            SizedBox(
+              height: 72,
+              child: Image.asset(
+                'assets/logo.png',
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => CircleAvatar(
+                  radius: 30,
+                  backgroundColor: AppColors.light,
+                  child: Text(
+                    'EC',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: AppColors.dark,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'ENGENHARIA & CIA',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w900,
+                color: AppColors.red,
+                letterSpacing: 1,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Engenharia que conecta teoria à prática industrial.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.yellow,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 10,
+              runSpacing: 6,
+              children: const [
+                _LinkText(label: 'CURSOS', url: 'https://www.engenhariaecia.com/cursos'),
+                Text('|', style: TextStyle(color: Colors.white70)),
+                _LinkText(label: 'TREINAMENTOS', url: 'https://www.engenhariaecia.com/treinamentos'),
+                Text('|', style: TextStyle(color: Colors.white70)),
+                _LinkText(label: 'PÓS-GRADUAÇÃO', url: 'https://www.engenhariaecia.com/pos'),
+                Text('|', style: TextStyle(color: Colors.white70)),
+                _LinkText(label: 'SOFTWARES', url: 'https://www.engenhariaecia.com/softwares'),
+                Text('|', style: TextStyle(color: Colors.white70)),
+                _LinkText(label: 'CONSULTORIA', url: 'https://www.engenhariaecia.com/consultoria'),
+              ],
+            ),
+
+            const SizedBox(height: 10),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 10,
+              runSpacing: 6,
+              children: const [
+                _LinkText(label: 'www.engenhariaecia.com', url: 'https://www.engenhariaecia.com'),
+                Text('|', style: TextStyle(color: Colors.white70)),
+                _LinkText(label: '11 95696-7808', url: 'https://wa.me/5511956967808'),
+                Text('|', style: TextStyle(color: Colors.white70)),
+                _LinkText(label: 'contato@engenhariaecia.com', url: 'mailto:contato@engenhariaecia.com'),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// =====================
+/// INPUT CARD
+/// =====================
+class _InputCard extends StatelessWidget {
+  const _InputCard({
+    required this.theme,
+    required this.formKey,
+    required this.volumeController,
+    required this.tempoController,
+    required this.unidadeVolume,
+    required this.unidadeTempo,
+    required this.onChangedUnidadeVolume,
+    required this.onChangedUnidadeTempo,
+    required this.erro,
+    required this.onCalcular,
+    required this.onLimpar,
+  });
+
+  final ThemeData theme;
+  final GlobalKey<FormState> formKey;
+
+  final TextEditingController volumeController;
+  final TextEditingController tempoController;
+
+  final String unidadeVolume;
+  final String unidadeTempo;
+
+  final void Function(String v) onChangedUnidadeVolume;
+  final void Function(String v) onChangedUnidadeTempo;
+
+  final String? erro;
+  final VoidCallback onCalcular;
+  final VoidCallback onLimpar;
+
+  InputDecoration _dec(String label, String hint) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      labelStyle: TextStyle(color: AppColors.light.withValues(alpha: 0.90)),
+      floatingLabelStyle: const TextStyle(color: AppColors.light),
+      hintStyle: TextStyle(color: AppColors.light.withValues(alpha: 0.55)),
+      filled: true,
+      fillColor: AppColors.dark.withValues(alpha: 0.25),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: AppColors.light.withValues(alpha: 0.25)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.cyan, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.red, width: 2),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: AppColors.red, width: 2),
+      ),
+      errorStyle: const TextStyle(color: AppColors.red, fontWeight: FontWeight.w700),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 0,
+      color: AppColors.dark,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Entradas de Dados',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.light,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: volumeController,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      style: const TextStyle(color: AppColors.light, fontWeight: FontWeight.w600),
+                      decoration: _dec('Volume', 'Ex: 10,5'),
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) return 'Informe o volume';
+                        final x = double.tryParse(v.replaceAll(',', '.'));
+                        if (x == null) return 'Valor inválido';
+                        if (x <= 0) return 'Precisa ser > 0';
+                        return null;
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  SizedBox(
+                    width: 120,
+                    child: DropdownButtonFormField<String>(
+                      value: unidadeVolume,
+                      dropdownColor: AppColors.dark,
+                      style: const TextStyle(color: AppColors.light, fontWeight: FontWeight.w700),
+                      decoration: _dec('Unid.', ''),
+                      items: const [
+                        DropdownMenuItem(value: 'm³', child: Text('m³')),
+                        DropdownMenuItem(value: 'L', child: Text('L')),
+                      ],
+                      onChanged: (v) => onChangedUnidadeVolume(v ?? 'm³'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: tempoController,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      style: const TextStyle(color: AppColors.light, fontWeight: FontWeight.w600),
+                      decoration: _dec('Tempo', 'Ex: 2'),
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) return 'Informe o tempo';
+                        final x = double.tryParse(v.replaceAll(',', '.'));
+                        if (x == null) return 'Valor inválido';
+                        if (x <= 0) return 'Precisa ser > 0';
+                        return null;
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  SizedBox(
+                    width: 120,
+                    child: DropdownButtonFormField<String>(
+                      value: unidadeTempo,
+                      dropdownColor: AppColors.dark,
+                      style: const TextStyle(color: AppColors.light, fontWeight: FontWeight.w700),
+                      decoration: _dec('Unid.', ''),
+                      items: const [
+                        DropdownMenuItem(value: 's', child: Text('s')),
+                        DropdownMenuItem(value: 'min', child: Text('min')),
+                        DropdownMenuItem(value: 'h', child: Text('h')),
+                      ],
+                      onChanged: (v) => onChangedUnidadeTempo(v ?? 'h'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (erro != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(
+                    erro!,
+                    style: const TextStyle(color: AppColors.red, fontWeight: FontWeight.w900),
+                  ),
+                ),
+              FilledButton.icon(
+                onPressed: onCalcular,
+                icon: const Icon(Icons.calculate),
+                label: const Text('Calcular'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.blue,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: onLimpar,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Limpar'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.light,
+                  side: BorderSide(color: AppColors.light.withValues(alpha: 0.35)),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// =====================
+/// RESULTS CARD
+/// =====================
+class _ResultsCard extends StatelessWidget {
+  const _ResultsCard({required this.theme, required this.q_m3s});
+
+  final ThemeData theme;
+  final double? q_m3s;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 0,
+      color: AppColors.dark,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: q_m3s == null
+            ? Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Resultados',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w900,
+                color: AppColors.light,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Preencha Volume e Tempo e toque em “Calcular”.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.light.withValues(alpha: 0.85),
+              ),
+            ),
+          ],
+        )
+            : _ResultsBlock(q_m3s: q_m3s!, theme: theme),
+      ),
+    );
+  }
+}
+
+class _ResultsBlock extends StatelessWidget {
+  const _ResultsBlock({required this.q_m3s, required this.theme});
+
+  final double q_m3s;
+  final ThemeData theme;
+
+  String _fmt(double v, int dec) {
+    final f = NumberFormat.decimalPattern('pt_BR');
+    f.minimumFractionDigits = dec;
+    f.maximumFractionDigits = dec;
+    return f.format(v);
+  }
+
+
+  Map<String, double> _flowUnits(double q) {
+    final q_m3h = q * 3600.0;
+    final q_ls = q * 1000.0;
+    final q_lmin = q_ls * 60.0;
+    final q_lh = q_ls * 3600.0;
+    final gpm = q * 264.172052 * 60.0;
+
+    return {
+      'm³/s': q,
+      'm³/h': q_m3h,
+      'L/s': q_ls,
+      'L/min': q_lmin,
+      'L/h': q_lh,
+      'gpm (US)': gpm,
+    };
+  }
+
+  ({double dMin_m, double dMax_m}) _diameterRange(double q) {
+    final dMax = sqrt((4.0 * q) / (pi * 1.0));
+    final dMin = sqrt((4.0 * q) / (pi * 3.0));
+    return (dMin_m: dMin, dMax_m: dMax);
+  }
+
+  BoxDecoration _box() {
+    return BoxDecoration(
+      color: AppColors.light,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: AppColors.dark.withValues(alpha: 0.15)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final flows = _flowUnits(q_m3s);
+    final diam = _diameterRange(q_m3s);
+
+    final dMin_mm = diam.dMin_m * 1000.0;
+    final dMax_mm = diam.dMax_m * 1000.0;
+
+    final dMin_in = diam.dMin_m / 0.0254;
+    final dMax_in = diam.dMax_m / 0.0254;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Resultados',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w900,
+            color: AppColors.light,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: _box(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Vazão (a partir de Volume/Tempo)',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.dark,
+                ),
+              ),
+              const SizedBox(height: 10),
+              ...flows.entries.map((e) {
+                final dec = (e.key == 'm³/s') ? 6 : 3;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(e.key, style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.dark)),
+                      Text(
+                        _fmt(e.value, dec),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppColors.dark,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: _box(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Diâmetros recomendados (velocidade média 1 a 3 m/s)',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.dark,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text('• Diâmetro mínimo (v = 3 m/s)', style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.dark)),
+              Text(
+                '${_fmt(dMin_mm, 1)} mm  |  ${_fmt(dMin_in, 2)} pol',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.blue,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text('• Diâmetro máximo (v = 1 m/s)', style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.dark)),
+              Text(
+                '${_fmt(dMax_mm, 1)} mm  |  ${_fmt(dMax_in, 2)} pol',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.blue,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+
+
+
+// import 'dart:math';
+// import 'package:flutter/material.dart';
+// import 'package:url_launcher/url_launcher.dart';
+//
+// // Firebase
+// import 'package:firebase_core/firebase_core.dart';
+// import 'package:firebase_messaging/firebase_messaging.dart';
+// import 'firebase_options.dart';
+//
+// /// Handler de mensagens em background (FCM)
+// @pragma('vm:entry-point')
+// Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+//   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+//   // Aqui você pode logar/registrar algo se quiser (sem notificação local)
+//   // debugPrint('FCM BACKGROUND: ${message.messageId}');
+// }
+//
+// Future<void> main() async {
+//   WidgetsFlutterBinding.ensureInitialized();
+//
+//   await Firebase.initializeApp(
+//     options: DefaultFirebaseOptions.currentPlatform,
+//   );
+//
+//   // Background handler
+//   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+//
+//   runApp(const App());
+// }
+//
+// /// =====================
+// /// PALETA (sua imagem)
+// /// =====================
+// class AppColors {
+//   static const Color red = Color(0xFFF92F39);
+//   static const Color blue = Color(0xFF18206F);
+//   static const Color yellow = Color(0xFFD8B61C);
+//   static const Color dark = Color(0xFF01161E);
+//   static const Color cyan = Color(0xFF2AB7CA);
+//   static const Color light = Color(0xFFDCE0D9);
+//   static const Color lightYellow = Color(0xFFF3E37C);
+// }
+//
+// /// =====================
+// /// URL helper
+// /// =====================
+// Future<void> _openUrl(String url) async {
+//   final uri = Uri.parse(url);
+//   if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+//     await launchUrl(uri, mode: LaunchMode.platformDefault);
+//   }
+// }
+//
+// /// =====================
+// /// APP
+// /// =====================
+// class App extends StatelessWidget {
+//   const App({super.key});
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     final scheme = const ColorScheme(
+//       brightness: Brightness.light,
+//       primary: AppColors.blue,
+//       onPrimary: Colors.white,
+//       secondary: AppColors.cyan,
+//       onSecondary: AppColors.dark,
+//       error: AppColors.red,
+//       onError: Colors.white,
+//       surface: AppColors.light,
+//       onSurface: AppColors.dark,
+//     );
+//
+//     return MaterialApp(
+//       debugShowCheckedModeBanner: false,
+//       title: 'Calculadora Vazão e Diâmetros',
+//       theme: ThemeData(
+//         useMaterial3: true,
+//         colorScheme: scheme,
+//         scaffoldBackgroundColor: AppColors.light,
+//         appBarTheme: const AppBarTheme(
+//           backgroundColor: AppColors.blue,
+//           foregroundColor: Colors.white,
+//           centerTitle: true,
+//         ),
+//       ),
+//       home: const HomePage(),
+//     );
+//   }
+// }
+//
+// /// =====================
+// /// HOME
+// /// =====================
+// class HomePage extends StatefulWidget {
+//   const HomePage({super.key});
+//
+//   @override
+//   State<HomePage> createState() => _HomePageState();
+// }
+//
+// class _HomePageState extends State<HomePage> {
+//   final _formKey = GlobalKey<FormState>();
+//
+//   // Entradas: volume e tempo
+//   final _volumeController = TextEditingController();
+//   final _tempoController = TextEditingController();
+//
+//   String _unidadeVolume = 'm³';
+//   String _unidadeTempo = 'h';
+//
+//   // Resultados
+//   String? _erro;
+//   double? _q_m3s; // vazão SI (m³/s)
+//
+//   @override
+//   void initState() {
+//     super.initState();
+//     _setupPush();
+//   }
+//
+//   Future<void> _setupPush() async {
+//     // iOS e Android 13+: pede permissão (sem isso, não chega nada no iOS e pode falhar no Android 13+)
+//     await FirebaseMessaging.instance.requestPermission(
+//       alert: true,
+//       badge: true,
+//       sound: true,
+//     );
+//
+//     // iOS: permite exibir alerta/som/badge quando o app está em foreground.
+//     await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
+//       alert: true,
+//       badge: true,
+//       sound: true,
+//     );
+//
+//     // Todos entram no topic (para você mandar “broadcast” depois)
+//     await FirebaseMessaging.instance.subscribeToTopic('engenhariaecia');
+//
+//     // (Opcional) pega token para debug/teste
+//     // final token = await FirebaseMessaging.instance.getToken();
+//     // debugPrint('FCM TOKEN: $token');
+//
+//     // (Opcional) logs quando o app está aberto (não cria notificação local)
+//     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+//       debugPrint(
+//         'FCM FOREGROUND: ${message.notification?.title} - ${message.notification?.body}',
+//       );
+//     });
+//
+//     // (Opcional) quando o usuário toca na notificação e abre o app
+//     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+//       debugPrint('FCM OPENED APP: ${message.messageId}');
+//     });
+//   }
+//
+//   @override
+//   void dispose() {
+//     _volumeController.dispose();
+//     _tempoController.dispose();
+//     super.dispose();
+//   }
+//
+//   double _toDouble(String s) => double.parse(s.replaceAll(',', '.'));
+//
+//   double _volumeToM3(double volume, String unidade) {
+//     return switch (unidade) {
+//       'm³' => volume,
+//       'L' => volume / 1000.0,
+//       _ => volume,
+//     };
+//   }
+//
+//   double _tempoToS(double tempo, String unidade) {
+//     return switch (unidade) {
+//       's' => tempo,
+//       'min' => tempo * 60.0,
+//       'h' => tempo * 3600.0,
+//       _ => tempo,
+//     };
+//   }
+//
+//   void _calcular() {
+//     setState(() => _erro = null);
+//
+//     if (!_formKey.currentState!.validate()) return;
+//
+//     final volume = _toDouble(_volumeController.text.trim());
+//     final tempo = _toDouble(_tempoController.text.trim());
+//
+//     final v_m3 = _volumeToM3(volume, _unidadeVolume);
+//     final t_s = _tempoToS(tempo, _unidadeTempo);
+//
+//     if (t_s <= 0) {
+//       setState(() => _erro = 'O tempo deve ser maior que zero.');
+//       return;
+//     }
+//
+//     final q = v_m3 / t_s; // m³/s
+//
+//     if (q <= 0) {
+//       setState(() => _erro = 'A vazão calculada ficou inválida (<= 0).');
+//       return;
+//     }
+//
+//     setState(() => _q_m3s = q);
+//   }
+//
+//   void _limpar() {
+//     _volumeController.clear();
+//     _tempoController.clear();
+//     setState(() {
+//       _unidadeVolume = 'm³';
+//       _unidadeTempo = 'h';
+//       _q_m3s = null;
+//       _erro = null;
+//     });
+//   }
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     final theme = Theme.of(context);
+//
+//     return Scaffold(
+//       appBar: AppBar(
+//         title: const Text('Calculadora Vazão e Diâmetros'),
+//       ),
+//       body: SafeArea(
+//         child: ListView(
+//           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+//           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+//           children: [
+//             _HeaderCard(theme: theme),
+//             const SizedBox(height: 16),
+//             _InputCard(
+//               theme: theme,
+//               formKey: _formKey,
+//               volumeController: _volumeController,
+//               tempoController: _tempoController,
+//               unidadeVolume: _unidadeVolume,
+//               unidadeTempo: _unidadeTempo,
+//               onChangedUnidadeVolume: (v) => setState(() => _unidadeVolume = v),
+//               onChangedUnidadeTempo: (v) => setState(() => _unidadeTempo = v),
+//               erro: _erro,
+//               onCalcular: _calcular,
+//               onLimpar: _limpar,
+//             ),
+//             const SizedBox(height: 16),
+//             _ResultsCard(
+//               theme: theme,
+//               q_m3s: _q_m3s,
+//             ),
+//           ],
+//         ),
+//       ),
+//     );
+//   }
+// }
+//
+// /// =====================
+// /// LINK TEXT
+// /// =====================
+// class _LinkText extends StatelessWidget {
+//   const _LinkText({required this.label, required this.url});
+//
+//   final String label;
+//   final String url;
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     return InkWell(
+//       onTap: () => _openUrl(url),
+//       child: Text(
+//         label,
+//         style: const TextStyle(
+//           color: AppColors.cyan,
+//           fontWeight: FontWeight.w800,
+//           decoration: TextDecoration.underline,
+//         ),
+//       ),
+//     );
+//   }
+// }
+//
+// /// =====================
+// /// HEADER
+// /// =====================
+// class _HeaderCard extends StatelessWidget {
+//   const _HeaderCard({required this.theme});
+//
+//   final ThemeData theme;
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     return Card(
+//       elevation: 0,
+//       color: AppColors.dark,
+//       child: Padding(
+//         padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+//         child: Column(
+//           mainAxisAlignment: MainAxisAlignment.center,
+//           crossAxisAlignment: CrossAxisAlignment.center,
+//           children: [
+//             SizedBox(
+//               height: 72,
+//               child: Image.asset(
+//                 'assets/logo.png',
+//                 fit: BoxFit.contain,
+//                 errorBuilder: (_, __, ___) => CircleAvatar(
+//                   radius: 30,
+//                   backgroundColor: AppColors.light,
+//                   child: Text(
+//                     'EC',
+//                     style: theme.textTheme.titleMedium?.copyWith(
+//                       color: AppColors.dark,
+//                       fontWeight: FontWeight.w900,
+//                     ),
+//                   ),
+//                 ),
+//               ),
+//             ),
+//             const SizedBox(height: 12),
+//             Text(
+//               'ENGENHARIA & CIA',
+//               textAlign: TextAlign.center,
+//               style: theme.textTheme.titleMedium?.copyWith(
+//                 fontWeight: FontWeight.w900,
+//                 color: AppColors.red,
+//                 letterSpacing: 1,
+//               ),
+//             ),
+//             const SizedBox(height: 8),
+//             Text(
+//               'Engenharia que conecta teoria à prática industrial.',
+//               textAlign: TextAlign.center,
+//               style: theme.textTheme.bodyMedium?.copyWith(
+//                 color: AppColors.yellow,
+//                 fontWeight: FontWeight.w700,
+//               ),
+//             ),
+//             const SizedBox(height: 8),
+//
+//             // LINKS (no lugar do texto fixo)
+//             Wrap(
+//               alignment: WrapAlignment.center,
+//               spacing: 10,
+//               runSpacing: 6,
+//               children: const [
+//                 _LinkText(label: 'CURSOS', url: 'https://www.engenhariaecia.com/cursos'),
+//                 Text('|', style: TextStyle(color: Colors.white70)),
+//                 _LinkText(label: 'TREINAMENTOS', url: 'https://www.engenhariaecia.com/treinamentos'),
+//                 Text('|', style: TextStyle(color: Colors.white70)),
+//                 _LinkText(label: 'PÓS-GRADUAÇÃO', url: 'https://www.engenhariaecia.com/pos'),
+//                 Text('|', style: TextStyle(color: Colors.white70)),
+//                 _LinkText(label: 'SOFTWARES', url: 'https://www.engenhariaecia.com/softwares'),
+//                 Text('|', style: TextStyle(color: Colors.white70)),
+//                 _LinkText(label: 'CONSULTORIA', url: 'https://www.engenhariaecia.com/consultoria'),
+//               ],
+//             ),
+//
+//             const SizedBox(height: 10),
+//             Wrap(
+//               alignment: WrapAlignment.center,
+//               spacing: 10,
+//               runSpacing: 6,
+//               children: const [
+//                 _LinkText(
+//                   label: 'www.engenhariaecia.com',
+//                   url: 'https://www.engenhariaecia.com',
+//                 ),
+//                 Text('|', style: TextStyle(color: Colors.white70)),
+//                 _LinkText(
+//                   label: '11 95696-7808',
+//                   url: 'https://wa.me/5511956967808',
+//                 ),
+//                 Text('|', style: TextStyle(color: Colors.white70)),
+//                 _LinkText(
+//                   label: 'contato@engenhariaecia.com',
+//                   url: 'mailto:contato@engenhariaecia.com',
+//                 ),
+//               ],
+//             ),
+//           ],
+//         ),
+//       ),
+//     );
+//   }
+// }
+//
+// /// =====================
+// /// INPUT CARD
+// /// =====================
+// class _InputCard extends StatelessWidget {
+//   const _InputCard({
+//     required this.theme,
+//     required this.formKey,
+//     required this.volumeController,
+//     required this.tempoController,
+//     required this.unidadeVolume,
+//     required this.unidadeTempo,
+//     required this.onChangedUnidadeVolume,
+//     required this.onChangedUnidadeTempo,
+//     required this.erro,
+//     required this.onCalcular,
+//     required this.onLimpar,
+//   });
+//
+//   final ThemeData theme;
+//   final GlobalKey<FormState> formKey;
+//
+//   final TextEditingController volumeController;
+//   final TextEditingController tempoController;
+//
+//   final String unidadeVolume;
+//   final String unidadeTempo;
+//
+//   final void Function(String v) onChangedUnidadeVolume;
+//   final void Function(String v) onChangedUnidadeTempo;
+//
+//   final String? erro;
+//   final VoidCallback onCalcular;
+//   final VoidCallback onLimpar;
+//
+//   InputDecoration _dec(String label, String hint) {
+//     return InputDecoration(
+//       labelText: label,
+//       hintText: hint,
+//       labelStyle: TextStyle(color: AppColors.light.withValues(alpha: 0.90)),
+//       floatingLabelStyle: const TextStyle(color: AppColors.light),
+//       hintStyle: TextStyle(color: AppColors.light.withValues(alpha: 0.55)),
+//       filled: true,
+//       fillColor: AppColors.dark.withValues(alpha: 0.25),
+//       enabledBorder: OutlineInputBorder(
+//         borderRadius: BorderRadius.circular(12),
+//         borderSide: BorderSide(color: AppColors.light.withValues(alpha: 0.25)),
+//       ),
+//       focusedBorder: OutlineInputBorder(
+//         borderRadius: BorderRadius.circular(12),
+//         borderSide: const BorderSide(color: AppColors.cyan, width: 2),
+//       ),
+//       errorBorder: OutlineInputBorder(
+//         borderRadius: BorderRadius.circular(12),
+//         borderSide: const BorderSide(color: AppColors.red, width: 2),
+//       ),
+//       focusedErrorBorder: OutlineInputBorder(
+//         borderRadius: BorderRadius.circular(12),
+//         borderSide: const BorderSide(color: AppColors.red, width: 2),
+//       ),
+//       errorStyle: const TextStyle(color: AppColors.red, fontWeight: FontWeight.w700),
+//     );
+//   }
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     return Card(
+//       elevation: 0,
+//       color: AppColors.dark,
+//       child: Padding(
+//         padding: const EdgeInsets.all(16),
+//         child: Form(
+//           key: formKey,
+//           child: Column(
+//             crossAxisAlignment: CrossAxisAlignment.stretch,
+//             children: [
+//               Text(
+//                 'Entradas de Dados',
+//                 style: theme.textTheme.titleMedium?.copyWith(
+//                   fontWeight: FontWeight.w900,
+//                   color: AppColors.light,
+//                 ),
+//               ),
+//               const SizedBox(height: 12),
+//               Row(
+//                 children: [
+//                   Expanded(
+//                     child: TextFormField(
+//                       controller: volumeController,
+//                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
+//                       style: const TextStyle(color: AppColors.light, fontWeight: FontWeight.w600),
+//                       decoration: _dec('Volume', 'Ex: 10,5'),
+//                       validator: (v) {
+//                         if (v == null || v.trim().isEmpty) return 'Informe o volume';
+//                         final x = double.tryParse(v.replaceAll(',', '.'));
+//                         if (x == null) return 'Valor inválido';
+//                         if (x <= 0) return 'Precisa ser > 0';
+//                         return null;
+//                       },
+//                     ),
+//                   ),
+//                   const SizedBox(width: 12),
+//                   SizedBox(
+//                     width: 120,
+//                     child: DropdownButtonFormField<String>(
+//                       value: unidadeVolume,
+//                       dropdownColor: AppColors.dark,
+//                       style: const TextStyle(color: AppColors.light, fontWeight: FontWeight.w700),
+//                       decoration: _dec('Unid.', ''),
+//                       items: const [
+//                         DropdownMenuItem(value: 'm³', child: Text('m³')),
+//                         DropdownMenuItem(value: 'L', child: Text('L')),
+//                       ],
+//                       onChanged: (v) => onChangedUnidadeVolume(v ?? 'm³'),
+//                     ),
+//                   ),
+//                 ],
+//               ),
+//               const SizedBox(height: 12),
+//               Row(
+//                 children: [
+//                   Expanded(
+//                     child: TextFormField(
+//                       controller: tempoController,
+//                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
+//                       style: const TextStyle(color: AppColors.light, fontWeight: FontWeight.w600),
+//                       decoration: _dec('Tempo', 'Ex: 2'),
+//                       validator: (v) {
+//                         if (v == null || v.trim().isEmpty) return 'Informe o tempo';
+//                         final x = double.tryParse(v.replaceAll(',', '.'));
+//                         if (x == null) return 'Valor inválido';
+//                         if (x <= 0) return 'Precisa ser > 0';
+//                         return null;
+//                       },
+//                     ),
+//                   ),
+//                   const SizedBox(width: 12),
+//                   SizedBox(
+//                     width: 120,
+//                     child: DropdownButtonFormField<String>(
+//                       value: unidadeTempo,
+//                       dropdownColor: AppColors.dark,
+//                       style: const TextStyle(color: AppColors.light, fontWeight: FontWeight.w700),
+//                       decoration: _dec('Unid.', ''),
+//                       items: const [
+//                         DropdownMenuItem(value: 's', child: Text('s')),
+//                         DropdownMenuItem(value: 'min', child: Text('min')),
+//                         DropdownMenuItem(value: 'h', child: Text('h')),
+//                       ],
+//                       onChanged: (v) => onChangedUnidadeTempo(v ?? 'h'),
+//                     ),
+//                   ),
+//                 ],
+//               ),
+//               const SizedBox(height: 14),
+//               if (erro != null)
+//                 Padding(
+//                   padding: const EdgeInsets.only(bottom: 10),
+//                   child: Text(
+//                     erro!,
+//                     style: const TextStyle(color: AppColors.red, fontWeight: FontWeight.w900),
+//                   ),
+//                 ),
+//               FilledButton.icon(
+//                 onPressed: onCalcular,
+//                 icon: const Icon(Icons.calculate),
+//                 label: const Text('Calcular'),
+//                 style: FilledButton.styleFrom(
+//                   backgroundColor: AppColors.blue,
+//                   foregroundColor: Colors.white,
+//                   padding: const EdgeInsets.symmetric(vertical: 14),
+//                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+//                 ),
+//               ),
+//               const SizedBox(height: 12),
+//               OutlinedButton.icon(
+//                 onPressed: onLimpar,
+//                 icon: const Icon(Icons.refresh),
+//                 label: const Text('Limpar'),
+//                 style: OutlinedButton.styleFrom(
+//                   foregroundColor: AppColors.light,
+//                   side: BorderSide(color: AppColors.light.withValues(alpha: 0.35)),
+//                   padding: const EdgeInsets.symmetric(vertical: 14),
+//                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+//                 ),
+//               ),
+//             ],
+//           ),
+//         ),
+//       ),
+//     );
+//   }
+// }
+//
+// /// =====================
+// /// RESULTS CARD
+// /// =====================
+// class _ResultsCard extends StatelessWidget {
+//   const _ResultsCard({required this.theme, required this.q_m3s});
+//
+//   final ThemeData theme;
+//   final double? q_m3s;
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     return Card(
+//       elevation: 0,
+//       color: AppColors.dark,
+//       child: Padding(
+//         padding: const EdgeInsets.all(16),
+//         child: q_m3s == null
+//             ? Column(
+//           crossAxisAlignment: CrossAxisAlignment.stretch,
+//           children: [
+//             Text(
+//               'Resultados',
+//               style: theme.textTheme.titleMedium?.copyWith(
+//                 fontWeight: FontWeight.w900,
+//                 color: AppColors.light,
+//               ),
+//             ),
+//             const SizedBox(height: 10),
+//             Text(
+//               'Preencha Volume e Tempo e toque em “Calcular”.',
+//               style: theme.textTheme.bodyMedium?.copyWith(
+//                 color: AppColors.light.withValues(alpha: 0.85),
+//               ),
+//             ),
+//           ],
+//         )
+//             : _ResultsBlock(q_m3s: q_m3s!, theme: theme),
+//       ),
+//     );
+//   }
+// }
+//
+// class _ResultsBlock extends StatelessWidget {
+//   const _ResultsBlock({required this.q_m3s, required this.theme});
+//
+//   final double q_m3s;
+//   final ThemeData theme;
+//
+//   String _fmt(double v, int dec) => v.toStringAsFixed(dec);
+//
+//   Map<String, double> _flowUnits(double q) {
+//     final q_m3h = q * 3600.0;
+//     final q_ls = q * 1000.0;
+//     final q_lmin = q_ls * 60.0;
+//     final q_lh = q_ls * 3600.0;
+//     final gpm = q * 264.172052 * 60.0;
+//
+//     return {
+//       'm³/s': q,
+//       'm³/h': q_m3h,
+//       'L/s': q_ls,
+//       'L/min': q_lmin,
+//       'L/h': q_lh,
+//       'gpm (US)': gpm,
+//     };
+//   }
+//
+//   ({double dMin_m, double dMax_m}) _diameterRange(double q) {
+//     final dMax = sqrt((4.0 * q) / (pi * 1.0)); // v=1 => d máximo
+//     final dMin = sqrt((4.0 * q) / (pi * 3.0)); // v=3 => d mínimo
+//     return (dMin_m: dMin, dMax_m: dMax);
+//   }
+//
+//   BoxDecoration _box() {
+//     return BoxDecoration(
+//       color: AppColors.light,
+//       borderRadius: BorderRadius.circular(16),
+//       border: Border.all(color: AppColors.dark.withValues(alpha: 0.15)),
+//     );
+//   }
+//
+//   @override
+//   Widget build(BuildContext context) {
+//     final flows = _flowUnits(q_m3s);
+//     final diam = _diameterRange(q_m3s);
+//
+//     final dMin_mm = diam.dMin_m * 1000.0;
+//     final dMax_mm = diam.dMax_m * 1000.0;
+//
+//     final dMin_in = diam.dMin_m / 0.0254;
+//     final dMax_in = diam.dMax_m / 0.0254;
+//
+//     return Column(
+//       crossAxisAlignment: CrossAxisAlignment.stretch,
+//       children: [
+//         Text(
+//           'Resultados',
+//           style: theme.textTheme.titleMedium?.copyWith(
+//             fontWeight: FontWeight.w900,
+//             color: AppColors.light,
+//           ),
+//         ),
+//         const SizedBox(height: 12),
+//         Container(
+//           padding: const EdgeInsets.all(14),
+//           decoration: _box(),
+//           child: Column(
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: [
+//               Text(
+//                 'Vazão (a partir de Volume/Tempo)',
+//                 style: theme.textTheme.bodyMedium?.copyWith(
+//                   fontWeight: FontWeight.w900,
+//                   color: AppColors.dark,
+//                 ),
+//               ),
+//               const SizedBox(height: 10),
+//               ...flows.entries.map((e) {
+//                 final dec = (e.key == 'm³/s') ? 6 : 3;
+//                 return Padding(
+//                   padding: const EdgeInsets.only(bottom: 6),
+//                   child: Row(
+//                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
+//                     children: [
+//                       Text(
+//                         e.key,
+//                         style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.dark),
+//                       ),
+//                       Text(
+//                         _fmt(e.value, dec),
+//                         style: theme.textTheme.bodyMedium?.copyWith(
+//                           color: AppColors.dark,
+//                           fontWeight: FontWeight.w900,
+//                         ),
+//                       ),
+//                     ],
+//                   ),
+//                 );
+//               }),
+//             ],
+//           ),
+//         ),
+//         const SizedBox(height: 14),
+//         Container(
+//           padding: const EdgeInsets.all(14),
+//           decoration: _box(),
+//           child: Column(
+//             crossAxisAlignment: CrossAxisAlignment.start,
+//             children: [
+//               Text(
+//                 'Diâmetros recomendados (velocidade média 1 a 3 m/s)',
+//                 style: theme.textTheme.bodyMedium?.copyWith(
+//                   fontWeight: FontWeight.w900,
+//                   color: AppColors.dark,
+//                 ),
+//               ),
+//               const SizedBox(height: 10),
+//               Text(
+//                 '• Diâmetro mínimo (v = 3 m/s)',
+//                 style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.dark),
+//               ),
+//               Text(
+//                 '${_fmt(dMin_mm, 1)} mm  |  ${_fmt(dMin_in, 2)} pol',
+//                 style: theme.textTheme.titleMedium?.copyWith(
+//                   fontWeight: FontWeight.w900,
+//                   color: AppColors.blue,
+//                 ),
+//               ),
+//               const SizedBox(height: 10),
+//               Text(
+//                 '• Diâmetro máximo (v = 1 m/s)',
+//                 style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.dark),
+//               ),
+//               Text(
+//                 '${_fmt(dMax_mm, 1)} mm  |  ${_fmt(dMax_in, 2)} pol',
+//                 style: theme.textTheme.titleMedium?.copyWith(
+//                   fontWeight: FontWeight.w900,
+//                   color: AppColors.blue,
+//                 ),
+//               ),
+//             ],
+//           ),
+//         ),
+//       ],
+//     );
+//   }
+// }
