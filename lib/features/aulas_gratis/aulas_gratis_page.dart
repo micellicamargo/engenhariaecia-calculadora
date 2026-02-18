@@ -34,9 +34,9 @@ class AulasGratisPage extends StatelessWidget {
       'https://www.engenhariaecia.com/pos',
       ),
       (
-      'Cursos Online da Engenharia & Cia',
-      'Confira a lista de cursos online disponíveis [com investimento]',
-      'https://www.engenhariaecia.com/cursos',
+      'Cursos Online Especificação de Bombas',
+      'Aprenda a dimensionar e selecionar a bomba adequada para a sua instalação [com investimento]',
+      'https://www.engenhariaecia.com/bomba',
       ),
       (
       'Dicas de Engenharia',
