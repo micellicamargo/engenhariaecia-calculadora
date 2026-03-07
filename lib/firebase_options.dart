@@ -59,11 +59,11 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyCt5uem3DKq1gVS9V89xa-qTDG17xnATD0',
-    appId: '1:1003887150634:ios:09d502dd123425379a2553',
+    appId: '1:1003887150634:ios:d120c49612a6609a9a2553',
     messagingSenderId: '1003887150634',
     projectId: 'engenhariaecia-calculadora',
     storageBucket: 'engenhariaecia-calculadora.firebasestorage.app',
-    iosBundleId: 'com.example.calculadoraVazao',
+    iosBundleId: 'com.engenhariaecia.calculadoravazao',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
