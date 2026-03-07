@@ -1,14 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:calculadora_vazao/app/app.dart';
+import 'package:calculadora_vazao/services/pdf_service.dart';
 
 class ResultsCardNpsh extends StatelessWidget {
   final ThemeData theme;
   final double? npshDisponivelM;
+  final String? p1Texto;
+  final String? unP1;
+  final String? pvTexto;
+  final String? unPv;
+  final String? rhoTexto;
+  final String? unRho;
+  final String? hsucTexto;
+  final String? hfTexto;
 
   const ResultsCardNpsh({
     super.key,
     required this.theme,
     required this.npshDisponivelM,
+    this.p1Texto,
+    this.unP1,
+    this.pvTexto,
+    this.unPv,
+    this.rhoTexto,
+    this.unRho,
+    this.hsucTexto,
+    this.hfTexto,
   });
 
   String _fmt(double? v, {int dec = 1}) {
@@ -62,6 +79,47 @@ class ResultsCardNpsh extends StatelessWidget {
                   ),
                 ],
               ),
+
+            const SizedBox(height: 20),
+
+            Text(
+              "Compartilhe ou salve este cálculo em PDF",
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.light.withValues(alpha: 0.75),
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.picture_as_pdf),
+                label: const Text("Salvar resultado"),
+                onPressed: (npshDisponivelM == null)
+                    ? null
+                    : () {
+                  PdfService.generateAndShare(
+                    titulo: "NPSH Disponível",
+                    entradas: {
+                      "Pressão absoluta na sucção (P1)":
+                      "${p1Texto ?? '--'} [${unP1 ?? ''}]",
+                      "Pressão de vapor (Pv)":
+                      "${pvTexto ?? '--'} [${unPv ?? ''}]",
+                      "Massa específica (rô)":
+                      "${rhoTexto ?? '--'} [${unRho ?? ''}]",
+                      "Altura de sucção (hsuc)":
+                      "${hsucTexto ?? '--'} [m]",
+                      "Perda de carga na sucção (Hf)":
+                      "${hfTexto ?? '--'} [m]",
+                    },
+                    resultados: {
+                      "NPSH disponível":
+                      "${_fmt(npshDisponivelM, dec: 2)} [m]",
+                    },
+                  );
+                },
+              ),
+            ),
           ],
         ),
       ),

@@ -1,12 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:calculadora_vazao/app/app.dart';
+import 'package:calculadora_vazao/services/pdf_service.dart';
 
 class ResultsCardPressao extends StatelessWidget {
-  const ResultsCardPressao({super.key, required this.theme, required this.p_pa});
+  const ResultsCardPressao({
+    super.key,
+    required this.theme,
+    required this.p_pa,
+    this.pressaoTexto,
+    this.unidadePressao,
+  });
 
   final ThemeData theme;
   final double? p_pa;
+  final String? pressaoTexto;
+  final String? unidadePressao;
 
   @override
   Widget build(BuildContext context) {
@@ -35,17 +44,29 @@ class ResultsCardPressao extends StatelessWidget {
             ),
           ],
         )
-            : _ResultsBlockPressao(p_pa: p_pa!, theme: theme),
+            : _ResultsBlockPressao(
+          p_pa: p_pa!,
+          theme: theme,
+          pressaoTexto: pressaoTexto,
+          unidadePressao: unidadePressao,
+        ),
       ),
     );
   }
 }
 
 class _ResultsBlockPressao extends StatelessWidget {
-  const _ResultsBlockPressao({required this.p_pa, required this.theme});
+  const _ResultsBlockPressao({
+    required this.p_pa,
+    required this.theme,
+    this.pressaoTexto,
+    this.unidadePressao,
+  });
 
   final double p_pa;
   final ThemeData theme;
+  final String? pressaoTexto;
+  final String? unidadePressao;
 
   String _fmt(double v, int dec) {
     final f = NumberFormat.decimalPattern('pt_BR')
@@ -76,7 +97,7 @@ class _ResultsBlockPressao extends StatelessWidget {
       'Pa': pa,
       'kPa': pa / paPerKpa,
       'MPa': pa / paPerMpa,
-      'bar (≈ kgf/cm²)': pa / paPerBar,
+      'bar (~ kgf/cm²)': pa / paPerBar,
       'psi': pa / paPerPsi,
       'mmHg': pa / paPerMmHg,
       'inHg': pa / paPerInHg,
@@ -152,6 +173,41 @@ class _ResultsBlockPressao extends StatelessWidget {
                 );
               }),
             ],
+          ),
+        ),
+
+        const SizedBox(height: 20),
+
+        Text(
+          "Compartilhe ou salve este cálculo em PDF",
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: AppColors.light.withValues(alpha: 0.75),
+          ),
+        ),
+
+        const SizedBox(height: 8),
+
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            icon: const Icon(Icons.picture_as_pdf),
+            label: const Text("Salvar resultado"),
+            onPressed: () {
+              final resultadosPdf = <String, String>{};
+
+              for (final e in map.entries) {
+                final dec = decimalsFor(e.key);
+                resultadosPdf["Pressão [${e.key}]"] = _fmt(e.value, dec);
+              }
+
+              PdfService.generateAndShare(
+                titulo: "Cálculo de Pressão",
+                entradas: {
+                  "Pressão informada": "${pressaoTexto ?? '--'} [${unidadePressao ?? ''}]",
+                },
+                resultados: resultadosPdf,
+              );
+            },
           ),
         ),
       ],

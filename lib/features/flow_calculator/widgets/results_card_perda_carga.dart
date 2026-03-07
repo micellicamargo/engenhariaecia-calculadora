@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:calculadora_vazao/app/app.dart';
+import 'package:calculadora_vazao/services/pdf_service.dart';
 
 
 class ResultsCardPerdaCarga extends StatelessWidget {
@@ -13,6 +14,17 @@ class ResultsCardPerdaCarga extends StatelessWidget {
     required this.hf,
     required this.dpPa,
     required this.dpBar,
+
+    this.vazaoTexto,
+    this.unVazao,
+    this.diametroTexto,
+    this.unDiametro,
+    this.comprimentoTexto,
+    this.materialTexto,
+    this.rhoTexto,
+    this.unRho,
+    this.viscosidadeTexto,
+    this.unViscosidade,
   });
 
   final ThemeData theme;
@@ -23,6 +35,16 @@ class ResultsCardPerdaCarga extends StatelessWidget {
   final double? dpPa;
   final double? dpBar;
 
+  final String? vazaoTexto;
+  final String? unVazao;
+  final String? diametroTexto;
+  final String? unDiametro;
+  final String? comprimentoTexto;
+  final String? materialTexto;
+  final String? rhoTexto;
+  final String? unRho;
+  final String? viscosidadeTexto;
+  final String? unViscosidade;
   @override
   Widget build(BuildContext context) {
     final temResultado = vMps != null && re != null && f != null && hf != null && dpPa != null && dpBar != null;
@@ -60,6 +82,17 @@ class ResultsCardPerdaCarga extends StatelessWidget {
           hf: hf!,
           dpPa: dpPa!,
           dpBar: dpBar!,
+          vazaoTexto: vazaoTexto,
+          unVazao: unVazao,
+          diametroTexto: diametroTexto,
+          unDiametro: unDiametro,
+          comprimentoTexto: comprimentoTexto,
+          materialTexto: materialTexto,
+          rhoTexto: rhoTexto,
+          unRho: unRho,
+          viscosidadeTexto: viscosidadeTexto,
+          unViscosidade: unViscosidade,
+
         ),
       ),
     );
@@ -75,6 +108,16 @@ class _ResultsBlock extends StatelessWidget {
     required this.hf,
     required this.dpPa,
     required this.dpBar,
+    this.vazaoTexto,
+    this.unVazao,
+    this.diametroTexto,
+    this.unDiametro,
+    this.comprimentoTexto,
+    this.materialTexto,
+    this.rhoTexto,
+    this.unRho,
+    this.viscosidadeTexto,
+    this.unViscosidade,
   });
 
   final ThemeData theme;
@@ -84,6 +127,17 @@ class _ResultsBlock extends StatelessWidget {
   final double hf;
   final double dpPa;
   final double dpBar;
+
+  final String? vazaoTexto;
+  final String? unVazao;
+  final String? diametroTexto;
+  final String? unDiametro;
+  final String? comprimentoTexto;
+  final String? materialTexto;
+  final String? rhoTexto;
+  final String? unRho;
+  final String? viscosidadeTexto;
+  final String? unViscosidade;
 
   String _fmt(double v, int dec) {
     final nf = NumberFormat.decimalPattern('pt_BR')
@@ -162,6 +216,46 @@ class _ResultsBlock extends StatelessWidget {
               _linha('ΔP (Pa)', _fmt(dpPa, 0)),
               _linha('ΔP (bar)', _fmt(dpBar, 3)),
             ],
+          ),
+
+        ),
+        const SizedBox(height: 20),
+
+        Text(
+          "Compartilhe ou salve este cálculo em PDF",
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: AppColors.light.withValues(alpha: 0.75),
+          ),
+        ),
+
+        const SizedBox(height: 8),
+
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            icon: const Icon(Icons.picture_as_pdf),
+            label: const Text("Salvar resultado"),
+            onPressed: () {
+              PdfService.generateAndShare(
+                titulo: "Perda de Carga Distribuída",
+                entradas: {
+                  "Vazão": "${vazaoTexto ?? '--'} [${unVazao ?? ''}]",
+                  "Diâmetro": "${diametroTexto ?? '--'} [${unDiametro ?? ''}]",
+                  "Comprimento da tubulação": "${comprimentoTexto ?? '--'} [m]",
+                  "Material da tubulação": materialTexto ?? '--',
+                  "Massa específica": "${rhoTexto ?? '--'} [${unRho ?? ''}]",
+                  "Viscosidade": "${viscosidadeTexto ?? '--'} [${unViscosidade ?? ''}]",
+                },
+                resultados: {
+                  "Velocidade média": "${_fmt(vMps, 2)} [m/s]",
+                  "Reynolds (Re)": _fmt(re, 0),
+                  "Fator de atrito (f)": _fmt(f, 4),
+                  "Perda de carga": "${_fmt(hf, 3)} [m]",
+                  "Diferencial de pressão [Pa]": _fmt(dpPa, 0),
+                  "Diferencial de pressão [bar]": _fmt(dpBar, 1),
+                },
+              );
+            },
           ),
         ),
       ],

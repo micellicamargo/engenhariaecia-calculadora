@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:calculadora_vazao/app/app.dart';
+import 'package:calculadora_vazao/services/pdf_service.dart';
 
 class ResultsCardPotencia extends StatelessWidget {
   const ResultsCardPotencia({
@@ -11,6 +12,14 @@ class ResultsCardPotencia extends StatelessWidget {
     required this.peixoW,
     required this.peixoKw,
     required this.peixoCv,
+
+    this.rhoTexto,
+    this.unRho,
+    this.qTexto,
+    this.unQ,
+    this.hbTexto,
+    this.unHb,
+    this.etaTexto,
   });
 
   final ThemeData theme;
@@ -22,6 +31,14 @@ class ResultsCardPotencia extends StatelessWidget {
   final double? peixoW;
   final double? peixoKw;
   final double? peixoCv;
+
+  final String? rhoTexto;
+  final String? unRho;
+  final String? qTexto;
+  final String? unQ;
+  final String? hbTexto;
+  final String? unHb;
+  final String? etaTexto;
 
   String _fmt(double? v, {int dec = 3}) {
     if (v == null) return '—';
@@ -97,9 +114,9 @@ class ResultsCardPotencia extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              _linha(label: 'Ph (W)', value: _fmt(phW, dec: 2)),
-              _linha(label: 'Ph (kW)', value: _fmt(phKw, dec: 3)),
-              _linha(label: 'Ph (CV)', value: _fmt(phCv, dec: 3)),
+              _linha(label: 'Ph (W)', value: _fmt(phW, dec: 0)),
+              _linha(label: 'Ph (kW)', value: _fmt(phKw, dec: 1)),
+              _linha(label: 'Ph (CV)', value: _fmt(phCv, dec: 1)),
 
               const SizedBox(height: 12),
 
@@ -112,9 +129,70 @@ class ResultsCardPotencia extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              _linha(label: 'Peixo (W)', value: _fmt(peixoW, dec: 2)),
-              _linha(label: 'Peixo (kW)', value: _fmt(peixoKw, dec: 3)),
-              _linha(label: 'Peixo (CV)', value: _fmt(peixoCv, dec: 3)),
+              _linha(label: 'Peixo (W)', value: _fmt(peixoW, dec: 0)),
+              _linha(label: 'Peixo (kW)', value: _fmt(peixoKw, dec: 1)),
+              _linha(label: 'Peixo (CV)', value: _fmt(peixoCv, dec: 1)),
+
+              const SizedBox(height: 20),
+
+              Text(
+                "Compartilhe ou salve este cálculo em PDF",
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.light.withValues(alpha: 0.75),
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  icon: const Icon(Icons.picture_as_pdf),
+                  label: const Text("Salvar resultado"),
+                  onPressed: () {
+
+                    final resultadosPdf = <String, String>{};
+
+                    if (phW != null) {
+                      resultadosPdf["Potência hidráulica [W]"] = _fmt(phW!, dec: 0);
+                    }
+
+                    if (phKw != null) {
+                      resultadosPdf["Potência hidráulica [kW]"] = _fmt(phKw!, dec: 1);
+                    }
+
+                    if (phCv != null) {
+                      resultadosPdf["Potência hidráulica [CV]"] = _fmt(phCv!, dec: 1);
+                    }
+
+                    if (peixoW != null) {
+                      resultadosPdf["Potência de eixo [W]"] = _fmt(peixoW!, dec: 0);
+                    }
+
+                    if (peixoKw != null) {
+                      resultadosPdf["Potência de eixo [kW]"] = _fmt(peixoKw!, dec: 1);
+                    }
+
+                    if (peixoCv != null) {
+                      resultadosPdf["Potência de eixo [CV]"] = _fmt(peixoCv!, dec: 1);
+                    }
+
+                    PdfService.generateAndShare(
+                      titulo: "Cálculo de Potência",
+                      entradas: {
+                        "Massa específica": "${rhoTexto ?? '--'} [${unRho ?? ''}]",
+                        "Vazão": "${qTexto ?? '--'} [${unQ ?? ''}]",
+                        "Altura manométrica": "${hbTexto ?? '--'} [${unHb ?? ''}]",
+                        if ((etaTexto ?? '').trim().isNotEmpty)
+                          "Rendimento": "$etaTexto [% ou fração]",
+                      },
+                      resultados: resultadosPdf,
+                    );
+
+                  },
+                ),
+              ),
+
             ],
           ],
         ),

@@ -941,7 +941,12 @@ class _FlowCalculatorPageState extends State<FlowCalculatorPage> {
             onLimpar: _limparVazao,
           ),
           const SizedBox(height: 16),
-          ResultsCardVazaoDiametro(theme: theme, qM3s: _q_m3s),
+          ResultsCardVazaoDiametro(  theme: theme,
+              qM3s: _q_m3s,
+              volumeTexto: _volumeController.text,
+              tempoTexto: _tempoController.text,
+              unidadeVolume: _unidadeVolume,
+              unidadeTempo: _unidadeTempo),
 
         ] else if (_tipoCalculoSelecionado == TipoCalculo.velocidadeMedia) ...[
             InputCardVelocidade(
@@ -959,7 +964,15 @@ class _FlowCalculatorPageState extends State<FlowCalculatorPage> {
               onLimpar: _limparVelocidade,
             ),
             const SizedBox(height: 16),
-            ResultsCardVelocidade(theme: theme, vMps: _v_mps),
+
+            ResultsCardVelocidade(
+              theme: theme,
+              vMps: _v_mps,
+              vazaoTexto: _vazaoController.text,
+              unidadeVazao: _unidadeVazao,
+              diametroTexto: _diametroController.text,
+              unidadeDiametro: _unidadeDiametro,
+            ),
 
           ] else if (_tipoCalculoSelecionado == TipoCalculo.pressao) ...[
               InputCardPressao(
@@ -974,7 +987,14 @@ class _FlowCalculatorPageState extends State<FlowCalculatorPage> {
                 onLimpar: _limparPressao,
               ),
               const SizedBox(height: 16),
-              ResultsCardPressao(theme: theme, p_pa: _p_pa),
+
+
+            ResultsCardPressao(
+              theme: theme,
+              p_pa: _p_pa,
+              pressaoTexto: _pressaoController.text,
+              unidadePressao: _unidadePressao,
+            ),
 
             ]  else if (_tipoCalculoSelecionado == TipoCalculo.potencia) ...[
           InputCardPotencia(
@@ -995,6 +1015,7 @@ class _FlowCalculatorPageState extends State<FlowCalculatorPage> {
             onLimpar: _limparPotencia,
           ),
           const SizedBox(height: 16),
+
           ResultsCardPotencia(
             theme: theme,
             phW: _ph_w,
@@ -1003,6 +1024,17 @@ class _FlowCalculatorPageState extends State<FlowCalculatorPage> {
             peixoW: _peixo_w,
             peixoKw: _peixo_kw,
             peixoCv: _peixo_cv,
+
+            rhoTexto: _potRhoController.text,
+            unRho: _potUnRho,
+
+            qTexto: _potQController.text,
+            unQ: _potUnQ,
+
+            hbTexto: _potHbController.text,
+            unHb: _potUnHb,
+
+            etaTexto: _potEtaController.text,
           ),
 
           ] else if (_tipoCalculoSelecionado == TipoCalculo.npshDisponivel) ...[
@@ -1030,9 +1062,23 @@ class _FlowCalculatorPageState extends State<FlowCalculatorPage> {
             onLimpar: _limparNpsh,
           ),
           const SizedBox(height: 16),
+
+
           ResultsCardNpsh(
             theme: theme,
             npshDisponivelM: _npsh_m,
+
+            p1Texto: _npshP1Controller.text,
+            unP1: _npshUnP1,
+
+            pvTexto: _npshPvController.text,
+            unPv: _npshUnPv,
+
+            rhoTexto: _npshRhoController.text,
+            unRho: _npshUnRho,
+
+            hsucTexto: _npshHsucController.text,
+            hfTexto: _npshHfController.text,
           ),
 
               ] else if (_tipoCalculoSelecionado == TipoCalculo.ks) ...[
@@ -1077,6 +1123,28 @@ class _FlowCalculatorPageState extends State<FlowCalculatorPage> {
               hLoc: _ks_hloc,
               dpPa: _ks_dp_pa,
               dpBar: _ks_dp_bar,
+
+              // ENTRADAS (para imprimir no PDF igual à tela)
+              vazaoTexto: _ksVazaoController.text,
+              unVazao: _ksUnVazao,
+              diametroTexto: _ksDiametroController.text,
+              unDiametro: _ksUnDiametro,
+              rhoTexto: _ksMassaEspController.text,
+              unRho: _ksUnMassaEsp,
+
+              // Itens (quantidades)
+              qtdCotovelo45Texto: _ksQtdCotovelo45Controller.text.trim().isEmpty ? "0" : _ksQtdCotovelo45Controller.text.trim(),
+              qtdCotovelo90Texto: _ksQtdCotovelo90Controller.text.trim().isEmpty ? "0" : _ksQtdCotovelo90Controller.text.trim(),
+              qtdCurva45Texto: _ksQtdCurva45Controller.text.trim().isEmpty ? "0" : _ksQtdCurva45Controller.text.trim(),
+              qtdCurva90Texto: _ksQtdCurva90Controller.text.trim().isEmpty ? "0" : _ksQtdCurva90Controller.text.trim(),
+              qtdEntradaTexto: _ksQtdEntradaController.text.trim().isEmpty ? "0" : _ksQtdEntradaController.text.trim(),
+              qtdSaidaTexto: _ksQtdSaidaController.text.trim().isEmpty ? "0" : _ksQtdSaidaController.text.trim(),
+              qtdValvulaGavetaTexto: _ksQtdValvulaGavetaController.text.trim().isEmpty ? "0" : _ksQtdValvulaGavetaController.text.trim(),
+              qtdValvulaGloboTexto: _ksQtdValvulaGloboController.text.trim().isEmpty ? "0" : _ksQtdValvulaGloboController.text.trim(),
+              qtdValvulaPeTexto: _ksQtdValvulaPeController.text.trim().isEmpty ? "0" : _ksQtdValvulaPeController.text.trim(),
+              qtdValvulaRetencaoTexto: _ksQtdValvulaRetencaoController.text.trim().isEmpty ? "0" : _ksQtdValvulaRetencaoController.text.trim(),
+
+
             ),
 
           ] else
@@ -1124,6 +1192,21 @@ class _FlowCalculatorPageState extends State<FlowCalculatorPage> {
                     hf: _perda_hf,
                     dpPa: _perda_dp_pa,
                     dpBar: _perda_dp_bar,
+
+                    vazaoTexto: _perdaVazaoController.text,
+                    unVazao: _perdaUnVazao,
+
+                    diametroTexto: _perdaDiametroController.text,
+                    unDiametro: _perdaUnDiametro,
+
+                    comprimentoTexto: _perdaComprimentoController.text,
+                    materialTexto: _perdaMaterial,
+
+                    rhoTexto: _perdaMassaEspController.text,
+                    unRho: _perdaUnMassaEsp,
+
+                    viscosidadeTexto: _perdaViscosidadeController.text,
+                    unViscosidade: _perdaUnVisc,
                   ),
                 ],
       ],

@@ -2,12 +2,26 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:calculadora_vazao/app/app.dart';
+import 'package:calculadora_vazao/services/pdf_service.dart';
 
 class ResultsCardVazaoDiametro extends StatelessWidget {
-  const ResultsCardVazaoDiametro({super.key, required this.theme, required this.qM3s});
+  const ResultsCardVazaoDiametro({
+    super.key,
+    required this.theme,
+    required this.qM3s,
+    this.volumeTexto,
+    this.tempoTexto,
+    this.unidadeVolume,
+    this.unidadeTempo,
+  });
 
   final ThemeData theme;
   final double? qM3s;
+
+  final String? volumeTexto;
+  final String? tempoTexto;
+  final String? unidadeVolume;
+  final String? unidadeTempo;
 
   @override
   Widget build(BuildContext context) {
@@ -36,17 +50,36 @@ class ResultsCardVazaoDiametro extends StatelessWidget {
             ),
           ],
         )
-            : _ResultsBlock(qM3s: qM3s!, theme: theme),
+            : _ResultsBlock(  qM3s: qM3s!,
+            theme: theme,
+            volumeTexto: volumeTexto,
+            tempoTexto: tempoTexto,
+            unidadeVolume: unidadeVolume,
+            unidadeTempo: unidadeTempo,),
       ),
     );
   }
 }
 
+// class _ResultsBlock extends StatelessWidget {
+//   const _ResultsBlock({required this.qM3s, required this.theme});
 class _ResultsBlock extends StatelessWidget {
-  const _ResultsBlock({required this.qM3s, required this.theme});
+  const _ResultsBlock({
+    required this.qM3s,
+    required this.theme,
+    this.volumeTexto,
+    this.tempoTexto,
+    this.unidadeVolume,
+    this.unidadeTempo,
+  });
 
   final double qM3s;
   final ThemeData theme;
+
+  final String? volumeTexto;
+  final String? tempoTexto;
+  final String? unidadeVolume;
+  final String? unidadeTempo;
 
   String _fmt(double v, int dec) {
     final f = NumberFormat.decimalPattern('pt_BR')
@@ -163,7 +196,7 @@ class _ResultsBlock extends StatelessWidget {
               const SizedBox(height: 10),
               Text('• Diâmetro mínimo (v = 3 m/s)', style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.dark)),
               Text(
-                '${_fmt(dMinMm, 1)} mm  |  ${_fmt(dMinIn, 2)} pol',
+                '${_fmt(dMinMm, 1)} [mm] |  ${_fmt(dMinIn, 2)} [pol]',
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w900,
                   color: AppColors.blue,
@@ -172,13 +205,58 @@ class _ResultsBlock extends StatelessWidget {
               const SizedBox(height: 10),
               Text('• Diâmetro máximo (v = 1 m/s)', style: theme.textTheme.bodyMedium?.copyWith(color: AppColors.dark)),
               Text(
-                '${_fmt(dMaxMm, 1)} mm  |  ${_fmt(dMaxIn, 2)} pol',
+                '${_fmt(dMaxMm, 1)} [mm]  |  ${_fmt(dMaxIn, 2)} [pol]',
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w900,
                   color: AppColors.blue,
                 ),
               ),
             ],
+          ),
+        ),
+        // ✅ AQUI ENTRA O BLOCO DO BOTÃO
+        const SizedBox(height: 20),
+        Text(
+          "Compartilhe ou salve este cálculo em PDF",
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: AppColors.light.withValues(alpha: 0.75),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            icon: const Icon(Icons.picture_as_pdf),
+            label: const Text("Salvar resultado"),
+
+            onPressed: () {
+
+              final entradasPdf = {
+                "Volume informado": "$volumeTexto $unidadeVolume",
+                "Tempo informado": "$tempoTexto $unidadeTempo",
+              };
+
+              final resultadosPdf = {
+                "m³/s": _fmt(flows['m³/s']!, 6),
+                "m³/h": _fmt(flows['m³/h']!, 3),
+                "m³/min": _fmt(flows['m³/min']!, 3),
+                "L/s": _fmt(flows['L/s']!, 3),
+                "L/min": _fmt(flows['L/min']!, 3),
+                "L/h": _fmt(flows['L/h']!, 3),
+                "gpm (US)": _fmt(flows['gpm (US)']!, 3),
+                "Diâmetro mínimo (v = 3 m/s)":
+                "${_fmt(dMinMm, 1)} [mm] | ${_fmt(dMinIn, 2)} [pol]",
+                "Diâmetro máximo (v = 1 m/s)":
+                "${_fmt(dMaxMm, 1)} [mm] | ${_fmt(dMaxIn, 2)} [pol]",
+              };
+
+              PdfService.generateAndShare(
+                titulo: "Cálculo de Vazão e Diâmetro",
+                entradas: entradasPdf,
+                resultados: resultadosPdf,
+              );
+
+            },
           ),
         ),
       ],

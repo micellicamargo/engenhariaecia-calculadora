@@ -254,9 +254,15 @@ class InputCardNpsh extends StatelessWidget {
               // hsuc
               TextFormField(
                 controller: hsucController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                ),
                 style: const TextStyle(color: AppColors.light, fontWeight: FontWeight.w600),
-                decoration: _dec('hsuc (altura geométrica de sucção) [m]', 'Ex: 3  (pode ser negativo)'),
+                decoration: _dec(
+                  'hsuc (altura geométrica de sucção) [m]',
+                  'Ex: -3 ou 3',
+                ),
                 validator: (v) => _valNumObrigatorio(v, 'Informe hsuc'),
               ),
 
